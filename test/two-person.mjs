@@ -1,5 +1,5 @@
 // Two-person end-to-end test using a local bare repo as "GitHub". Run: node test/two-person.mjs
-// Eko (Claude Code hooks) and Akif (Codex hooks) share one brain; checks sync, news, claims, inbox,
+// Eko (Claude Code hooks) and Sam (Codex hooks) share one brain; checks sync, news, claims, inbox,
 // chat saving (#private too) and the secret guard. Leaves nothing behind.
 import { spawnSync, spawn } from 'node:child_process';
 import http from 'node:http';
@@ -35,25 +35,25 @@ try {
   ok(sh('git', ['push', '-q', '-u', 'origin', 'main'], eko).code === 0, 'brain pushed to the shared repo');
   ok(/\[\[members\/eko\|Eko\]\]/.test(fs.readFileSync(path.join(eko, 'Home.md'), 'utf8')), 'Home.md lists Eko');
 
-  // Akif joins
-  r = sh(process.execPath, [path.join(eko, '.brain', 'tb.mjs'), 'join', origin, '--me', 'Akif', '--ai', 'Codex', '--dir', path.join(TMP, 'akif-pc')], TMP);
-  const akif = path.join(TMP, 'akif-pc', 'origin');
-  sh('git', ['config', 'user.email', 'akif@example.invalid'], akif);
-  ok(fs.existsSync(path.join(akif, 'members', 'akif.md')), 'join: Akif cloned and set up');
-  tb(akif, ['sync', '--quiet']);
+  // Sam joins
+  r = sh(process.execPath, [path.join(eko, '.brain', 'tb.mjs'), 'join', origin, '--me', 'Sam', '--ai', 'Codex', '--dir', path.join(TMP, 'sam-pc')], TMP);
+  const sam = path.join(TMP, 'sam-pc', 'origin');
+  sh('git', ['config', 'user.email', 'sam@example.invalid'], sam);
+  ok(fs.existsSync(path.join(sam, 'members', 'sam.md')), 'join: Sam cloned and set up');
+  tb(sam, ['sync', '--quiet']);
 
-  // Eko's session start sees Akif joined
+  // Eko's session start sees Sam joined
   let o = hook(eko, 'claude', 'session-start', { session_id: 'aaaa1111' });
   const ctx = o.hookSpecificOutput?.additionalContext || '';
   ok(o.hookSpecificOutput?.hookEventName === 'SessionStart' && /You are working for Eko/.test(ctx), 'Claude session-start: brief injected');
-  ok(/TEAM BRAIN UPDATE/.test(ctx) && /Akif/.test(ctx), 'Claude session-start: shows Akif joined');
+  ok(/TEAM BRAIN UPDATE/.test(ctx) && /Sam/.test(ctx), 'Claude session-start: shows Sam joined');
 
-  // Akif project + claim + log + message (Codex side)
-  tb(akif, ['project', 'new', 'Website']);
-  r = tb(akif, ['claim', 'website homepage', '--hours', '2']);
+  // Sam project + claim + log + message (Codex side)
+  tb(sam, ['project', 'new', 'Website']);
+  r = tb(sam, ['claim', 'website homepage', '--hours', '2']);
   ok(/Claimed/.test(r.out), 'claim recorded');
-  tb(akif, ['log', 'Built the homepage hero', '--project', 'website', '--details', 'Added hero section; tested in browser', '--client', 'codex']);
-  tb(akif, ['msg', 'eko', 'Can you review the homepage copy?']);
+  tb(sam, ['log', 'Built the homepage hero', '--project', 'website', '--details', 'Added hero section; tested in browser', '--client', 'codex']);
+  tb(sam, ['msg', 'eko', 'Can you review the homepage copy?']);
 
   // Eko: next message shows the update, inbox and claim
   o = hook(eko, 'claude', 'prompt', {});
@@ -63,12 +63,12 @@ try {
   o = hook(eko, 'claude', 'prompt', {});
   ok(!o.hookSpecificOutput, 'Claude prompt: no repeat when nothing new');
   r = tb(eko, ['catchup']);
-  ok(/Akif: website homepage/.test(r.out) && /review the homepage copy/.test(r.out), 'catchup: claim + inbox visible');
+  ok(/Sam: website homepage/.test(r.out) && /review the homepage copy/.test(r.out), 'catchup: claim + inbox visible');
 
   // Eko works in Claude: a Stop hook saves the chat and uploads
   const tr = path.join(TMP, 'claude-transcript.jsonl');
   fs.writeFileSync(tr, [
-    { type: 'user', timestamp: '2026-12-08T20:00:00Z', message: { role: 'user', content: 'Review Akif\'s homepage copy please' } },
+    { type: 'user', timestamp: '2026-12-08T20:00:00Z', message: { role: 'user', content: 'Review Sam\'s homepage copy please' } },
     { type: 'user', isMeta: true, message: { role: 'user', content: '<command-name>x</command-name>' } },
     { type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'Looks good; tightened the headline.' }, { type: 'tool_use', name: 'Edit', input: {} }] } },
     { type: 'user', message: { role: 'user', content: [{ type: 'tool_result', content: 'ok' }] } },
@@ -78,10 +78,10 @@ try {
   ok(/uploaded/.test(o.systemMessage || ''), 'Claude stop: uploaded');
   const chat = path.join(eko, 'chats', 'eko', '2026-12-08-bbbb2222.md');
   const chatText = fs.existsSync(chat) ? fs.readFileSync(chat, 'utf8') : '';
-  ok(/Review Akif's homepage copy/.test(chatText) && /tightened the headline/.test(chatText) && !/tool_use|command-name/.test(chatText), 'chat saved as clean Markdown');
+  ok(/Review Sam's homepage copy/.test(chatText) && /tightened the headline/.test(chatText) && !/tool_use|command-name/.test(chatText), 'chat saved as clean Markdown');
 
-  // Akif (Codex) sees Eko's work + chat before his next message
-  o = hook(akif, 'codex', 'prompt', { prompt: 'hi' });
+  // Sam (Codex) sees Eko's work + chat before his next message
+  o = hook(sam, 'codex', 'prompt', { prompt: 'hi' });
   const akNews = o.hookSpecificOutput?.additionalContext || '';
   ok(/copy\.md|Headline tightened/.test(akNews) && /chats\/eko\//.test(akNews), 'Codex prompt: sees Eko\'s note and chat');
   ok(!o.systemMessage, 'Codex prompt: no warning-style systemMessage');
@@ -93,36 +93,36 @@ try {
     { type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'Add a footer' }] } },
     { type: 'response_item', payload: { type: 'message', role: 'assistant', content: [{ type: 'output_text', text: 'Footer added.' }] } },
   ].map((x) => JSON.stringify(x)).join('\n'));
-  hook(akif, 'codex', 'stop', { session_id: 'dddd3333', transcript_path: cx });
-  const cxChat = path.join(akif, 'chats', 'akif', '2026-12-08-dddd3333.md');
+  hook(sam, 'codex', 'stop', { session_id: 'dddd3333', transcript_path: cx });
+  const cxChat = path.join(sam, 'chats', 'sam', '2026-12-08-dddd3333.md');
   ok(fs.existsSync(cxChat) && /Footer added/.test(fs.readFileSync(cxChat, 'utf8')) && !/environment_context/.test(fs.readFileSync(cxChat, 'utf8')), 'Codex chat saved');
   fs.appendFileSync(cx, '\n' + JSON.stringify({ type: 'response_item', payload: { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'this is personal #private' }] } }));
-  hook(akif, 'codex', 'stop', { session_id: 'dddd3333', transcript_path: cx });
+  hook(sam, 'codex', 'stop', { session_id: 'dddd3333', transcript_path: cx });
   ok(!fs.existsSync(cxChat), '#private removes the chat');
 
   // Secret guard
-  fs.writeFileSync(path.join(akif, 'projects', 'website', 'notes', 'keys.md'), 'token: ghp_' + 'A'.repeat(36) + '\n');
-  fs.writeFileSync(path.join(akif, 'projects', 'website', 'notes', 'fine.md'), 'nothing secret\n');
-  o = hook(akif, 'codex', 'stop', {});
+  fs.writeFileSync(path.join(sam, 'projects', 'website', 'notes', 'keys.md'), 'token: ghp_' + 'A'.repeat(36) + '\n');
+  fs.writeFileSync(path.join(sam, 'projects', 'website', 'notes', 'fine.md'), 'nothing secret\n');
+  o = hook(sam, 'codex', 'stop', {});
   ok(/NOT uploaded projects\/website\/notes\/keys\.md/.test(o.systemMessage || ''), 'secret file blocked with a warning');
-  const tracked = sh('git', ['ls-files'], akif).out;
+  const tracked = sh('git', ['ls-files'], sam).out;
   ok(!/keys\.md/.test(tracked) && /fine\.md/.test(tracked), 'only the safe file was committed');
 
   // Simultaneous edits to different files merge cleanly
-  tb(eko, ['log', 'Eko change A', '--no-push']); tb(akif, ['log', 'Akif change B', '--no-push']);
-  tb(eko, ['sync', '--quiet']); tb(akif, ['sync', '--quiet']); tb(eko, ['sync', '--quiet']);
-  const ekoFeed = fs.readFileSync(path.join(eko, 'feed', 'akif.md'), 'utf8');
-  ok(/Akif change B/.test(ekoFeed), 'concurrent work from both people merged');
+  tb(eko, ['log', 'Eko change A', '--no-push']); tb(sam, ['log', 'Sam change B', '--no-push']);
+  tb(eko, ['sync', '--quiet']); tb(sam, ['sync', '--quiet']); tb(eko, ['sync', '--quiet']);
+  const ekoFeed = fs.readFileSync(path.join(eko, 'feed', 'sam.md'), 'utf8');
+  ok(/Sam change B/.test(ekoFeed), 'concurrent work from both people merged');
 
   // Release + session end
-  tb(akif, ['release']); ok(!/Akif \*\*/.test(fs.readFileSync(path.join(akif, 'claims.md'), 'utf8')) && !/\*\*Akif\*\*/.test(fs.readFileSync(path.join(akif, 'claims.md'), 'utf8')), 'release removes claim');
+  tb(sam, ['release']); ok(!/Sam \*\*/.test(fs.readFileSync(path.join(sam, 'claims.md'), 'utf8')) && !/\*\*Sam\*\*/.test(fs.readFileSync(path.join(sam, 'claims.md'), 'utf8')), 'release removes claim');
   r = tb(eko, ['search', 'homepage']);
-  ok(/feed\/akif\.md/.test(r.out) && /chats\/eko\//.test(r.out), 'search finds feeds and chats');
+  ok(/feed\/sam\.md/.test(r.out) && /chats\/eko\//.test(r.out), 'search finds feeds and chats');
 
   // ---------------- Phase 2
   // Clear commit messages
-  tb(akif, ['log', 'Polished the footer', '--project', 'website']);
-  ok(/^Akif: Polished the footer$/.test(sh('git', ['log', '-1', '--format=%s'], akif).out.trim()), 'commit message says what changed');
+  tb(sam, ['log', 'Polished the footer', '--project', 'website']);
+  ok(/^Sam: Polished the footer$/.test(sh('git', ['log', '-1', '--format=%s'], sam).out.trim()), 'commit message says what changed');
 
   // Live watcher: wakes (exit 2) when a teammate pushes; a newer watcher replaces an older one
   tb(eko, ['sync', '--quiet']);
@@ -133,17 +133,17 @@ try {
   const w2 = startWatch(['--interval', '1', '--lifetime', '60']);
   const r1 = await Promise.race([w1.done, new Promise((r2) => setTimeout(() => r2({ code: 'timeout' }), 8000))]);
   ok(r1.code === 0, 'older watcher steps aside for the newer one');
-  tb(akif, ['msg', 'eko', 'Ping for the watcher']);
+  tb(sam, ['msg', 'eko', 'Ping for the watcher']);
   const r2 = await Promise.race([w2.done, new Promise((r3) => setTimeout(() => r3({ code: 'timeout' }), 30000))]);
-  ok(r2.code === 2 && /Akif just pushed/.test(r2.err) && /messaged eko/.test(r2.err), 'watcher wakes Claude when Akif pushes');
+  ok(r2.code === 2 && /Sam just pushed/.test(r2.err) && /messaged eko/.test(r2.err), 'watcher wakes Claude when Sam pushes');
   if (r2.code === 'timeout') w2.p.kill();
 
   // Antigravity output format
-  o = hook(akif, 'antigravity', 'session-start', {});
-  ok(/You are working for Akif/.test(o.injectSteps?.[0]?.systemMessage?.systemMessage || ''), 'Antigravity session-start uses injectSteps');
+  o = hook(sam, 'antigravity', 'session-start', {});
+  ok(/You are working for Sam/.test(o.injectSteps?.[0]?.systemMessage?.systemMessage || ''), 'Antigravity session-start uses injectSteps');
 
   // MCP server
-  const mcp = spawn(process.execPath, [path.join(akif, '.brain', 'tb.mjs'), 'mcp', '--client', 'cursor'], { cwd: akif, windowsHide: true });
+  const mcp = spawn(process.execPath, [path.join(sam, '.brain', 'tb.mjs'), 'mcp', '--client', 'cursor'], { cwd: sam, windowsHide: true });
   const replies = new Map(); let mbuf = '';
   mcp.stdout.on('data', (d) => { mbuf += d; let i; while ((i = mbuf.indexOf('\n')) >= 0) { const m = JSON.parse(mbuf.slice(0, i)); mbuf = mbuf.slice(i + 1); replies.set(m.id, m); } });
   const send = (id, method, params) => mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
@@ -158,10 +158,10 @@ try {
   mcp.kill();
   ok(replies.get(1)?.result?.serverInfo?.name === 'team-brain', 'MCP: initialize');
   ok((replies.get(2)?.result?.tools || []).some((t) => t.name === 'brain_catchup') && replies.get(2).result.tools.length >= 10, 'MCP: tools listed');
-  ok(/Logged to feed\/akif\.md/.test(replies.get(3)?.result?.content?.[0]?.text || '') && /via Cursor/.test(fs.readFileSync(path.join(akif, 'feed', 'akif.md'), 'utf8')), 'MCP: brain_log works and signs the client');
+  ok(/Logged to feed\/sam\.md/.test(replies.get(3)?.result?.content?.[0]?.text || '') && /via Cursor/.test(fs.readFileSync(path.join(sam, 'feed', 'sam.md'), 'utf8')), 'MCP: brain_log works and signs the client');
   ok(/Team Brain/.test(replies.get(4)?.result?.content?.[0]?.text || ''), 'MCP: brain_read');
-  ok(replies.get(5)?.result?.isError === true && !fs.existsSync(path.join(TMP, 'akif-pc', 'escape.md')), 'MCP: refuses paths outside the brain');
-  ok(fs.existsSync(path.join(akif, 'projects', 'website', 'notes', 'mcp.md')), 'MCP: brain_write writes a note');
+  ok(replies.get(5)?.result?.isError === true && !fs.existsSync(path.join(TMP, 'sam-pc', 'escape.md')), 'MCP: refuses paths outside the brain');
+  ok(fs.existsSync(path.join(sam, 'projects', 'website', 'notes', 'mcp.md')), 'MCP: brain_write writes a note');
 
   // Alerts: the GitHub Action's notify step, posting to a local fake webhook
   let got = null;
@@ -169,11 +169,11 @@ try {
   await new Promise((r3) => srv.listen(0, '127.0.0.1', r3));
   const evFile = path.join(TMP, 'event.json');
   fs.writeFileSync(evFile, JSON.stringify({ compare: 'https://github.com/x/y/compare/a...b', repository: { name: 'test-brain' },
-    commits: [{ message: 'Akif: Drafted the pricing page\n\n[feed] 2026-12-08', author: { name: 'Akif' } }, { message: 'Eko: messaged akif', author: { name: 'Eko' } }] }));
-  const nr = await new Promise((res) => { const p = spawn(process.execPath, [path.join(akif, '.brain', 'tb.mjs'), 'notify', '--event', evFile], { cwd: akif, windowsHide: true,
+    commits: [{ message: 'Sam: Drafted the pricing page\n\n[feed] 2026-12-08', author: { name: 'Sam' } }, { message: 'Eko: messaged sam', author: { name: 'Eko' } }] }));
+  const nr = await new Promise((res) => { const p = spawn(process.execPath, [path.join(sam, '.brain', 'tb.mjs'), 'notify', '--event', evFile], { cwd: sam, windowsHide: true,
     env: { ...process.env, TEAM_BRAIN_WEBHOOK: `http://127.0.0.1:${srv.address().port}/hook` } }); let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d)); p.on('exit', (code) => res({ code, out })); });
   srv.close();
-  ok(nr.code === 0 && got && /\*\*Akif\*\*: Drafted the pricing page/.test(JSON.parse(got).content) && /\*\*Eko\*\*: messaged akif/.test(JSON.parse(got).content), 'alerts: push summary posted to the webhook');
+  ok(nr.code === 0 && got && /\*\*Sam\*\*: Drafted the pricing page/.test(JSON.parse(got).content) && /\*\*Eko\*\*: messaged sam/.test(JSON.parse(got).content), 'alerts: push summary posted to the webhook');
   // live on/off writes only the personal settings file
   tb(eko, ['live', 'on']);
   const loc = path.join(eko, '.claude', 'settings.local.json');

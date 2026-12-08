@@ -14,8 +14,8 @@ Pick one way:
 - **Ask your AI** (Claude Code with the plugin, or Codex with the plugin, see below):
   > Create a team brain called our-brain for me.
 - **GitHub template:** open the template repo, click **Use this template**, keep it **Private**, create it.
-- **Command line:** `git clone https://github.com/ekodem/claude-workspace` then
-  `node claude-workspace/cli/tb.mjs new our-brain --me "Your Name"`.
+- **Command line:** `git clone https://github.com/ekodem/team-brain` then
+  `node team-brain/cli/tb.mjs new our-brain --me "Your Name"`.
 
 Then invite teammates: GitHub repo page > **Settings > Collaborators > Add people**.
 
@@ -35,8 +35,8 @@ You'll approve a GitHub sign-in in your browser once.
    When a teammate changes something, your AI tells you.
 
 ## Installing the plugins (optional; needed only to create/join from any chat)
-- **Claude Code:** `/plugin marketplace add ekodem/claude-workspace`, then `/plugin install team-brain@claude-workspace`.
-- **Codex:** `codex plugin marketplace add ekodem/claude-workspace`, then `/plugins` in Codex and install **Team Brain**.
+- **Claude Code:** `/plugin marketplace add ekodem/team-brain`, then `/plugin install team-brain@team-brain`.
+- **Codex:** `codex plugin marketplace add ekodem/team-brain`, then `/plugins` in Codex and install **Team Brain**.
 
 ## Good habits
 - Keep each project in `projects/<name>/` with a README saying what it is and any project rules.

@@ -1,5 +1,5 @@
 {
-  "name": "claude-workspace",
+  "name": "team-brain",
   "interface": { "displayName": "Team Brain" },
   "plugins": [
     {

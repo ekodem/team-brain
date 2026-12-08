@@ -1,13 +1,13 @@
 {
-  "name": "claude-workspace",
+  "name": "team-brain",
   "owner": { "name": "Eko", "url": "https://github.com/ekodem" },
-  "metadata": { "description": "Team Brain: a shared Git brain so teams on different AIs and subscriptions can work together.", "version": "0.3.0" },
+  "metadata": { "description": "Team Brain: a shared Git brain so teams on different AIs and subscriptions can work together.", "version": "0.3.2" },
   "plugins": [
     {
       "name": "team-brain",
       "source": "./plugins/team-brain",
       "description": "Create or join a Team Brain: shared memory, live team updates, claims, messages and saved chats across Claude Code, Codex and other AIs.",
-      "version": "0.3.0",
+      "version": "0.3.2",
       "category": "productivity",
       "tags": ["team", "collaboration", "memory", "git", "obsidian", "codex"]
     }

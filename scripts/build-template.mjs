@@ -30,7 +30,7 @@ if (push && !fs.existsSync(path.join(OUT, '.git'))) {
 fs.cpSync(path.join(KIT, 'template'), OUT, { recursive: true });
 fs.mkdirSync(path.join(OUT, '.brain'), { recursive: true });
 fs.copyFileSync(path.join(KIT, 'cli', 'tb.mjs'), path.join(OUT, '.brain', 'tb.mjs'));
-fs.writeFileSync(path.join(OUT, '.brain', 'config.json'), JSON.stringify({ kit: 'https://github.com/ekodem/claude-workspace', version, chats: true }, null, 2) + '\n');
+fs.writeFileSync(path.join(OUT, '.brain', 'config.json'), JSON.stringify({ kit: 'https://github.com/ekodem/team-brain', version, chats: true }, null, 2) + '\n');
 const readme = fs.readFileSync(path.join(OUT, 'README.md'), 'utf8');
 fs.writeFileSync(path.join(OUT, 'README.md'), `> **New brain from the Team Brain template?** Keep the repo **private**, invite your teammates
 > (Settings > Collaborators), then on each PC ask your AI: *"Clone <this repo's URL>, run

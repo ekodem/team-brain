@@ -6,7 +6,7 @@
 Claude Code · Codex · Cursor · GitHub Copilot · Antigravity · Obsidian</p>
 
 <p align="center">
-  <img alt="Version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-7c3aed">
+  <img alt="Version 0.3.2" src="https://img.shields.io/badge/version-0.3.2-7c3aed">
   <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-22c55e">
   <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-0ea5e9">
   <img alt="No server" src="https://img.shields.io/badge/server-none-f59e0b">
@@ -41,10 +41,10 @@ second brain. No server, no extra subscription, nothing to host.
 
 **Create a brain** (once per team), any of:
 - **Template:** open [team-brain-template](https://github.com/ekodem/team-brain-template), click **Use this template**, keep it private.
-- **Claude Code plugin:** `/plugin marketplace add ekodem/claude-workspace`, `/plugin install team-brain@claude-workspace`,
+- **Claude Code plugin:** `/plugin marketplace add ekodem/team-brain`, `/plugin install team-brain@team-brain`,
   then ask: *"Create a team brain called our-brain for me."*
-- **Codex plugin:** `codex plugin marketplace add ekodem/claude-workspace`, install **Team Brain** from `/plugins`, then ask the same.
-- **By hand:** `git clone https://github.com/ekodem/claude-workspace && node claude-workspace/cli/tb.mjs new our-brain --me "Your Name"`
+- **Codex plugin:** `codex plugin marketplace add ekodem/team-brain`, install **Team Brain** from `/plugins`, then ask the same.
+- **By hand:** `git clone https://github.com/ekodem/team-brain && node team-brain/cli/tb.mjs new our-brain --me "Your Name"`
 
 **Join a brain** (once per PC). Paste to any AI that can run commands:
 > Join the team brain at https://github.com/OWNER/our-brain on this computer: install Git, Node.js and GitHub CLI
@@ -58,9 +58,9 @@ Then open that folder in your AI and trust it.
 
 ## How it works
 ```
- Eko (Claude Code) --hooks--+                      +--hooks-- Akif (Codex)
+ Eko (Claude Code) --hooks--+                      +--hooks-- Sam (Codex)
                             |-- private Git repo --|
- Sam (Cursor) --AGENTS.md---+   (the brain)        +-- Obsidian (humans, any device)
+ Alex (Cursor) --AGENTS.md--+   (the brain)        +-- Obsidian (humans, any device)
 ```
 - **`.brain/tb.mjs`**: one dependency-free Node program inside every brain: `catchup`, `sync`, `log`, `claim`,
   `release`, `msg`, `inbox`, `search`, `project new`, `setup`, `update`.

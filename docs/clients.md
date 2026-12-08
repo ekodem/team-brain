@@ -13,7 +13,7 @@ Every brain ships the files below; nothing needs installing beyond Git and Node.
 - Reads `AGENTS.md`; skills in `.agents/skills/`.
 - Hooks (`.codex/hooks.json`): same events as Claude Code (no watcher). Approve them once with `/hooks`; Codex asks
   again whenever the hook file changes (e.g. after `tb update`).
-- Plugin: `codex plugin marketplace add ekodem/claude-workspace`, then install **Team Brain** from `/plugins`.
+- Plugin: `codex plugin marketplace add ekodem/team-brain`, then install **Team Brain** from `/plugins`.
 
 ## Antigravity CLI (Google; replaced Gemini CLI in June 2026)
 - Reads `AGENTS.md`. Hooks in `.agents/hooks.json` (catch-up at start, upload after each turn).

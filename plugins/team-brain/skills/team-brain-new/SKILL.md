@@ -11,8 +11,8 @@ description: Use when the user wants to create a new Team Brain (a shared worksp
    see, then `gh auth setup-git`.
 2. **Ask** for the brain's name (short, like `acme-brain`) and the user's name (how teammates will see them).
 3. **Get the kit** into a temporary folder:
-   `git clone --depth 1 https://github.com/ekodem/claude-workspace "<temp>/claude-workspace"`
-4. **Create it:** `node "<temp>/claude-workspace/cli/tb.mjs" new <brain-name> --me "<Name>" --ai "<this AI, e.g. Claude Code or Codex>"`
+   `git clone --depth 1 https://github.com/ekodem/team-brain "<temp>/team-brain"`
+4. **Create it:** `node "<temp>/team-brain/cli/tb.mjs" new <brain-name> --me "<Name>" --ai "<this AI, e.g. Claude Code or Codex>"`
    This makes the folder (Windows: `C:\dev\<brain-name>` if `C:\dev` exists, else `~/TeamBrains/<brain-name>`),
    a private GitHub repo, and pushes it. Add `--dir <parent>` to choose where.
 5. **Invite teammates** (ask the user for each GitHub username, and confirm before sending):
