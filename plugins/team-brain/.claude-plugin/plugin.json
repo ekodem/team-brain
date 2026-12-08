@@ -1,0 +1,10 @@
+{
+  "name": "team-brain",
+  "version": "0.1.0",
+  "description": "Create or join a Team Brain from any Claude Code chat. The brain itself carries the sync hooks and rules.",
+  "author": { "name": "Eko", "url": "https://github.com/ekodem" },
+  "homepage": "https://github.com/ekodem/claude-workspace",
+  "repository": "https://github.com/ekodem/claude-workspace",
+  "license": "MIT",
+  "keywords": ["team", "collaboration", "shared memory", "git", "codex", "obsidian"]
+}

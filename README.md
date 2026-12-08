@@ -1,0 +1,64 @@
+# Claude Workspace: Team Brain
+
+**Shared memory and live coordination for teams whose members use different AIs and subscriptions.**
+Eko uses Claude, Akif uses Codex, someone else uses Cursor: everyone keeps their own plan, and one private Git
+repo (the *brain*) keeps all of them, and their AIs, in step. No server, no extra subscription.
+
+| Claude Team/Workspace feature | Team Brain |
+|---|---|
+| Shared project instructions | `AGENTS.md` (read by Codex, Cursor, Copilot, Antigravity) + `CLAUDE.md` |
+| Shared knowledge and files | `projects/<name>/` notes, tasks, decisions, files |
+| Shared chats | every AI chat saved to `chats/<person>/` automatically (`#private` opts out) |
+| See teammates' activity | per-person feeds; a **TEAM BRAIN UPDATE** appears in your AI before your next message |
+| Avoid stepping on each other | `claims.md` with expiring claims |
+| Messages | per-person inboxes your teammate's AI reads at start |
+| Shared skills and plugins | `.claude/skills/` + `.agents/skills/` travel with the brain |
+| Admin, members | GitHub collaborators + `members/` |
+| Human view | open the folder in **Obsidian** (graph, search, phone) |
+
+## Quick start
+
+**Create a brain** (once per team). In Claude Code, install the plugin, then ask Claude to create one:
+```
+/plugin marketplace add ekodem/claude-workspace
+/plugin install team-brain@claude-workspace
+```
+> Create a team brain called our-brain for me.
+
+Or by hand: `git clone https://github.com/ekodem/claude-workspace && node claude-workspace/cli/tb.mjs new our-brain --me "Your Name"`
+
+**Join a brain** (once per PC). Paste to any AI that can run commands:
+> Join the team brain at https://github.com/OWNER/our-brain on this computer: install Git, Node.js and GitHub CLI
+> if missing, sign me in to GitHub, clone it, run `node .brain/tb.mjs setup --name "<my name>"`, then tell me which
+> folder to open.
+
+Then open that folder in your AI and trust it.
+
+## How it works
+```
+ Eko (Claude Code) --hooks--+                      +--hooks-- Akif (Codex)
+                            |-- private Git repo --|
+ Sam (Cursor) --AGENTS.md---+   (the brain)        +-- Obsidian (humans, any device)
+```
+- **`.brain/tb.mjs`**: one dependency-free Node program inside every brain: `catchup`, `sync`, `log`, `claim`,
+  `release`, `msg`, `inbox`, `search`, `project new`, `setup`, `update`.
+- **Claude Code** (`.claude/settings.json`) and **Codex** (`.codex/hooks.json`) hooks: catch-up at session start,
+  team news before every message, upload + chat save after every turn, final save at session end.
+- **Other AIs** (Cursor, Copilot, Antigravity, ...) follow `AGENTS.md` and run `tb sync` themselves.
+- Uploads skip files that look like they contain secrets (API keys, tokens, private keys, webhook URLs).
+
+## Supported clients
+| Client | Rules | Automatic sync | Saved chats |
+|---|---|---|---|
+| Claude Code (desktop app Code tab, CLI, IDE) | `CLAUDE.md` -> `AGENTS.md` | yes (hooks) | yes |
+| OpenAI Codex (CLI, app) | `AGENTS.md` | yes (hooks; approve once with `/hooks`) | yes (best effort) |
+| Antigravity CLI, Cursor, GitHub Copilot | `AGENTS.md` | the AI runs `tb sync` | not yet |
+| Obsidian | n/a | Obsidian Git plugin | read only |
+
+## Limits (honest)
+- No single live chat shared between people; updates arrive when you next send your AI a message.
+- Works in AI *coding* tools (they can run commands), not in plain website chats.
+- Everyone needs Git, Node.js 18+ and access to the private repo.
+- Saved chats are visible to the whole team; use `#private` for anything personal.
+
+See [docs/design.md](docs/design.md) for the design and roadmap. MIT licensed.
