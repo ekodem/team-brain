@@ -3,7 +3,7 @@
 Everything is ready; these steps are the owner's call because they make the project public.
 
 1. **Use it for a few days** with your own team (Claude Code + Codex) and fix anything rough.
-2. **Real-client checks still open:** Claude Code background wake-ups inside a real chat; Codex hooks on a real install;
+2. **Real-client checks still open:** Claude Code wake-ups (`tb live on`) in a real signed-in chat: confirm a reply never waits on the watcher, then consider turning it on by default; Codex hooks on a real install;
    Antigravity, Cursor and Copilot MCP configs.
 3. **Make the repos public:** `ekodem/claude-workspace` (kit) and `ekodem/team-brain-template` (template).
    Before that, check the history has no personal data (`git log -p`).

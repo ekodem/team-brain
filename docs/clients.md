@@ -5,7 +5,8 @@ Every brain ships the files below; nothing needs installing beyond Git and Node.
 ## Claude Code (Claude desktop app Code tab, terminal, IDE)
 - Reads `CLAUDE.md`, which pulls in `AGENTS.md`. Skills in `.claude/skills/` load automatically.
 - Hooks (`.claude/settings.json`): catch-up at start, team news before every message, upload + chat save after every
-  reply, a background watcher that wakes Claude when a teammate pushes, final save at the end.
+  reply, final save at the end. Optional and experimental: `node .brain/tb.mjs live on` wakes an idle Claude when a
+  teammate pushes (per person; `live off` to stop).
 - First time: start a chat in the brain folder and accept **trust this folder**.
 
 ## OpenAI Codex (CLI and app)

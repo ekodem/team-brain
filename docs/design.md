@@ -35,8 +35,12 @@ The Stop hook passes `transcript_path`; `tb` extracts user and assistant text (C
 JSONL, best effort), drops tool calls and system reminders, and writes `chats/<person>/<date>-<session>.md`.
 `#private` in any user message removes and skips that chat.
 
-## Live wake-ups
-`tb watch` runs as a Claude Code `asyncRewake` hook, started at SessionStart and re-armed after every Stop. Every 60 s it
+## Live wake-ups (experimental, opt-in)
+Tested on Claude Code 2.1.296: an `asyncRewake` hook on **SessionStart or UserPromptSubmit blocks the session** until it
+exits (the watcher would freeze startup), so it is never attached there. `tb live on` adds it to the person's own
+`.claude/settings.local.json` as a **Stop** hook only (re-armed after every reply); the docs say Stop hooks with
+`asyncRewake` run in the background, but this hasn't been verified in a signed-in session yet.
+`tb watch`: every 60 s it
 fetches; if `origin` has commits by someone else that this PC hasn't been told about, it prints a short note to stderr and
 exits 2, which wakes Claude (even when idle) with that note as a system reminder. A lock file keeps only the newest watcher
 per person alive; each gives up after 55 minutes (hook timeout 60 minutes).

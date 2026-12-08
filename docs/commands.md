@@ -18,7 +18,8 @@ Run inside a brain folder as `node .brain/tb.mjs <command>` (shown as `tb` here)
 | `tb update` | Upgrade the brain's tool, hook and MCP files, alerts workflow and core rules from the kit. |
 | `tb alerts set <webhook-url>` / `tb alerts off` | Post every change to a Discord or Slack channel (URL kept as a GitHub secret). |
 | `tb mcp [--client cursor]` | Run as an MCP server for AI apps that use MCP. |
-| `tb watch` | Background watcher used by Claude Code: wakes Claude when a teammate pushes. |
+| `tb live on` / `tb live off` | Experimental: wake an idle Claude Code when a teammate pushes (just you, this PC). |
+| `tb watch` | The background watcher behind `tb live`. |
 | `tb hook <client> <event>` | Used by the hooks (Claude Code, Codex, Antigravity). |
 | `tb save-chat <transcript> [--client claude]` | Save a chat transcript by hand. |
 | `tb notify --event <file>` | Used by the alerts GitHub Action. |

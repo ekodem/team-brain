@@ -1,7 +1,7 @@
 # FAQ and troubleshooting
 
 **Is this a shared live chat?** No. Each person talks to their own AI. The AIs share one memory (the brain), and see
-each other's changes before every message (Claude Code also gets woken up within about a minute when idle).
+each other's changes before every message. (Experimental: `tb live on` also wakes an idle Claude Code.)
 
 **Does it work in normal website chats?** No: the AI must be able to run commands or use MCP tools (Claude Code,
 Codex, Cursor, Copilot, Antigravity, the Claude desktop app via MCP).

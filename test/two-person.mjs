@@ -174,6 +174,19 @@ try {
     env: { ...process.env, TEAM_BRAIN_WEBHOOK: `http://127.0.0.1:${srv.address().port}/hook` } }); let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d)); p.on('exit', (code) => res({ code, out })); });
   srv.close();
   ok(nr.code === 0 && got && /\*\*Akif\*\*: Drafted the pricing page/.test(JSON.parse(got).content) && /\*\*Eko\*\*: messaged akif/.test(JSON.parse(got).content), 'alerts: push summary posted to the webhook');
+  // live on/off writes only the personal settings file
+  tb(eko, ['live', 'on']);
+  const loc = path.join(eko, '.claude', 'settings.local.json');
+  const ls = JSON.parse(fs.readFileSync(loc, 'utf8'));
+  ok(ls.hooks?.Stop?.[0]?.hooks?.[0]?.asyncRewake === true && !ls.hooks.SessionStart && !ls.hooks.UserPromptSubmit, 'live on: watcher only on Stop, in the personal settings file');
+  ok(!/watch/.test(fs.readFileSync(path.join(eko, '.claude', 'settings.json'), 'utf8')), 'shared settings never start the watcher');
+  ok(!sh('git', ['ls-files', '.claude/settings.local.json'], eko).out.trim(), 'personal settings are not uploaded');
+  tb(eko, ['live', 'off']);
+  ok(!/watch/.test(fs.readFileSync(loc, 'utf8')), 'live off removes the watcher');
+  // activity order: same-day entries without a time keep the feed's newest-first order
+  fs.writeFileSync(path.join(eko, 'feed', 'zed.md'), ['# Feed: Zed', '', '## 2001-01-01 · third', '', '## 2001-01-01 · second', '', '## 2001-01-01 · first', ''].join('\n'));
+  const order = tb(eko, ['catchup']).out; fs.rmSync(path.join(eko, 'feed', 'zed.md'));
+  ok(order.indexOf('third') < order.indexOf('second') && order.indexOf('second') < order.indexOf('first'), 'activity keeps newest-first order for untimed entries');
   // doctor
   r = tb(eko, ['doctor']);
   ok(/OK   signed in as Eko/.test(r.out) && /OK   shared repo reachable/.test(r.out) && /Claude Code hooks present/.test(r.out), 'doctor checks the setup');

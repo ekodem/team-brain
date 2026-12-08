@@ -9,7 +9,7 @@ repo (the *brain*) keeps all of them, and their AIs, in step. No server, no extr
 | Shared project instructions | `AGENTS.md` (read by Codex, Cursor, Copilot, Antigravity) + `CLAUDE.md` |
 | Shared knowledge and files | `projects/<name>/` notes, tasks, decisions, files |
 | Shared chats | every AI chat saved to `chats/<person>/` automatically (`#private` opts out) |
-| See teammates' activity | per-person feeds; a **TEAM BRAIN UPDATE** appears in your AI before your next message, and an idle Claude is **woken up** when a teammate pushes |
+| See teammates' activity | per-person feeds; a **TEAM BRAIN UPDATE** appears in your AI before your next message (optional, experimental: wake an idle Claude with `tb live on`) |
 | Notifications | optional Discord/Slack channel: every change posted by a GitHub Action (`tb alerts set <webhook>`) |
 | Use from any AI app | built-in **MCP server** (`tb mcp`): Cursor, Copilot, Antigravity, Claude desktop chat |
 | Avoid stepping on each other | `claims.md` with expiring claims |
@@ -47,7 +47,8 @@ Then open that folder in your AI and trust it.
   `release`, `msg`, `inbox`, `search`, `project new`, `setup`, `update`.
 - **Claude Code** (`.claude/settings.json`) and **Codex** (`.codex/hooks.json`) hooks: catch-up at session start,
   team news before every message, upload + chat save after every turn, final save at session end.
-- **Live wake-ups**: a background watcher (Claude Code `asyncRewake` hook) checks GitHub every minute and wakes Claude when a teammate pushes.
+- **Live wake-ups (experimental, opt-in per person: `tb live on`)**: a background watcher attached after each Claude Code reply
+  checks GitHub every minute and wakes Claude when a teammate pushes. Not yet verified in a signed-in Claude session.
 - **Antigravity** hooks (`.agents/hooks.json`) catch up at start and upload after each turn.
 - **MCP server** (`tb mcp`) gives any MCP client the same tools: `brain_catchup`, `brain_log`, `brain_claim`, `brain_release`,
   `brain_message`, `brain_inbox`, `brain_search`, `brain_sync`, `brain_read`, `brain_write`. Configs ship for Cursor, VS Code and Antigravity.
@@ -58,7 +59,7 @@ Then open that folder in your AI and trust it.
 ## Supported clients
 | Client | Rules | Automatic sync | Saved chats | Status |
 |---|---|---|---|---|
-| Claude Code (desktop app Code tab, CLI, IDE) | `CLAUDE.md` -> `AGENTS.md` | hooks + live wake-ups | yes | hooks tested in real Claude Code; wake-ups tested by script |
+| Claude Code (desktop app Code tab, CLI, IDE) | `CLAUDE.md` -> `AGENTS.md` | hooks (+ optional wake-ups) | yes | hooks tested in real Claude Code; wake-ups experimental |
 | OpenAI Codex (CLI, app) | `AGENTS.md` | hooks (approve once with `/hooks`) | yes (best effort) | tested with simulated Codex input |
 | Antigravity CLI | `AGENTS.md` | hooks (`.agents/hooks.json`) + MCP | not yet | built to docs, untested |
 | Cursor | `AGENTS.md` | MCP tools (`.cursor/mcp.json`) | not yet | untested |
@@ -67,7 +68,7 @@ Then open that folder in your AI and trust it.
 | Obsidian | n/a | Obsidian Git plugin | read only | n/a |
 
 ## Limits (honest)
-- No single live chat shared between people. Updates arrive before your next message (Claude: within about a minute even when idle).
+- No single live chat shared between people. Updates arrive before your next message, not instantly.
 - Works in AI *coding* tools (they can run commands), not in plain website chats.
 - Everyone needs Git, Node.js 18+ and access to the private repo.
 - Saved chats are visible to the whole team; use `#private` for anything personal.
