@@ -493,19 +493,26 @@ function mergeClaudeSettings(tplFile) { // replace only Team Brain's own hooks; 
   }
   write(at('.claude', 'settings.json'), JSON.stringify(mine, null, 2) + '\n');
 }
-function cmdUpdate() {
-  const src = path.join(os.tmpdir(), `tb-kit-${Date.now()}`);
-  const r = run('git', ['clone', '-q', '--depth', '1', config().kit || KIT_REPO, src], { cwd: os.tmpdir(), timeout: 180000 });
-  if (!r.ok) die('could not download the kit: ' + r.err);
-  const tpl = path.join(src, 'template');
-  write(at('.brain', 'tb.mjs'), read(path.join(src, 'cli', 'tb.mjs')));
+function cmdUpdate(o) {
+  // Stage 1 (this version): download the kit and install its tb.mjs. Stage 2 (the NEW tb.mjs, --finish): apply the rest,
+  // so an update is always carried out by the version being installed.
+  if (!o.finish) {
+    const src = path.join(os.tmpdir(), `tb-kit-${Date.now()}`);
+    const r = run('git', ['clone', '-q', '--depth', '1', config().kit || KIT_REPO, src], { cwd: os.tmpdir(), timeout: 180000 });
+    if (!r.ok) die('could not download the kit: ' + r.err);
+    write(at('.brain', 'tb.mjs'), read(path.join(src, 'cli', 'tb.mjs')));
+    const f = spawnSync(process.execPath, [at('.brain', 'tb.mjs'), 'update', '--finish', src], { cwd: BRAIN, stdio: 'inherit', windowsHide: true });
+    process.exit(f.status ?? 1);
+  }
+  const src = String(o.finish); const tpl = path.join(src, 'template');
   for (const f of MANAGED) if (fs.existsSync(path.join(tpl, f))) write(at(f), read(path.join(tpl, f)));
   mergeClaudeSettings(path.join(tpl, '.claude', 'settings.json'));
   const core = read(path.join(tpl, 'AGENTS.md')).match(/<!-- team-brain:core:start[\s\S]*?<!-- team-brain:core:end -->/);
   const mine = read(at('AGENTS.md'));
   if (core && /<!-- team-brain:core:start[\s\S]*?<!-- team-brain:core:end -->/.test(mine)) write(at('AGENTS.md'), mine.replace(/<!-- team-brain:core:start[\s\S]*?<!-- team-brain:core:end -->/, core[0]));
   fs.rmSync(src, { recursive: true, force: true });
-  console.log('Updated tb, the hook and MCP files for each AI, the alerts workflow, the team-brain skill and the core rules in AGENTS.md.\nReview with `git diff`, then `tb sync`. Claude Code and Codex may ask you to approve the changed hooks.');
+  const cfg = config(); cfg.version = VERSION; write(at('.brain', 'config.json'), JSON.stringify(cfg, null, 2) + '\n');
+  console.log(`Updated to tb ${VERSION}: the hook and MCP files for each AI, the alerts workflow, the team-brain skill and the core rules in AGENTS.md.\nReview with "git diff", then "tb sync". Claude Code and Codex may ask you to approve the changed hooks.`);
 }
 
 // ------------------------------------------------------------------------------------------- commands
@@ -545,7 +552,7 @@ function main() {
     case 'notify': return cmdNotify(o).catch((e) => die('alert failed: ' + e.message));
     case 'alerts': return cmdAlerts(o).catch((e) => die(e.message));
     case 'setup': return setup(o.name || o._[1], o.ai);
-    case 'update': return cmdUpdate();
+    case 'update': return cmdUpdate(o);
     case 'catchup': case 'status': {
       const warn = pull(); claims({ prune: true }); const news = newsSinceLastSeen();
       return console.log([warn, news, brief(o.client || 'other')].filter(Boolean).join('\n\n'));

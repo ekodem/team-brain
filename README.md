@@ -57,7 +57,7 @@ Then open that folder in your AI and trust it.
 ## Supported clients
 | Client | Rules | Automatic sync | Saved chats | Status |
 |---|---|---|---|---|
-| Claude Code (desktop app Code tab, CLI, IDE) | `CLAUDE.md` -> `AGENTS.md` | hooks + live wake-ups | yes | tested |
+| Claude Code (desktop app Code tab, CLI, IDE) | `CLAUDE.md` -> `AGENTS.md` | hooks + live wake-ups | yes | hooks tested in real Claude Code; wake-ups tested by script |
 | OpenAI Codex (CLI, app) | `AGENTS.md` | hooks (approve once with `/hooks`) | yes (best effort) | tested with simulated Codex input |
 | Antigravity CLI | `AGENTS.md` | hooks (`.agents/hooks.json`) + MCP | not yet | built to docs, untested |
 | Cursor | `AGENTS.md` | MCP tools (`.cursor/mcp.json`) | not yet | untested |
