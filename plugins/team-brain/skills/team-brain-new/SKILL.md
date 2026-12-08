@@ -12,10 +12,11 @@ description: Use when the user wants to create a new Team Brain (a shared worksp
 2. **Ask** for the brain's name (short, like `acme-brain`) and the user's name (how teammates will see them).
 3. **Get the kit** into a temporary folder:
    `git clone --depth 1 https://github.com/ekodem/claude-workspace "<temp>/claude-workspace"`
-4. **Create it:** `node "<temp>/claude-workspace/cli/tb.mjs" new <brain-name> --me "<Name>" --ai "Claude Code"`
+4. **Create it:** `node "<temp>/claude-workspace/cli/tb.mjs" new <brain-name> --me "<Name>" --ai "<this AI, e.g. Claude Code or Codex>"`
    This makes the folder (Windows: `C:\dev\<brain-name>` if `C:\dev` exists, else `~/TeamBrains/<brain-name>`),
    a private GitHub repo, and pushes it. Add `--dir <parent>` to choose where.
 5. **Invite teammates** (ask the user for each GitHub username, and confirm before sending):
    `gh api -X PUT repos/<owner>/<brain-name>/collaborators/<username> -f permission=push`
-6. **Tell the user**, simply: which folder was made; to start a new chat in that folder and trust it; and the message
+6. **Tell the user**, simply: which folder was made; to start a new chat in that folder and trust it (Codex: open it and
+   approve the hooks with `/hooks`); then run `node .brain/tb.mjs doctor` there to check everything; and the message
    teammates paste to their own AI (see the team-brain-join skill), with the repo URL filled in.

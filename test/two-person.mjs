@@ -174,6 +174,9 @@ try {
     env: { ...process.env, TEAM_BRAIN_WEBHOOK: `http://127.0.0.1:${srv.address().port}/hook` } }); let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d)); p.on('exit', (code) => res({ code, out })); });
   srv.close();
   ok(nr.code === 0 && got && /\*\*Akif\*\*: Drafted the pricing page/.test(JSON.parse(got).content) && /\*\*Eko\*\*: messaged akif/.test(JSON.parse(got).content), 'alerts: push summary posted to the webhook');
+  // doctor
+  r = tb(eko, ['doctor']);
+  ok(/OK   signed in as Eko/.test(r.out) && /OK   shared repo reachable/.test(r.out) && /Claude Code hooks present/.test(r.out), 'doctor checks the setup');
 } finally {
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
 }

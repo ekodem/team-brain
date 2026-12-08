@@ -1,0 +1,12 @@
+{
+  "name": "claude-workspace",
+  "interface": { "displayName": "Team Brain" },
+  "plugins": [
+    {
+      "name": "team-brain",
+      "source": { "source": "local", "path": "./plugins/team-brain" },
+      "policy": { "installation": "AVAILABLE", "authentication": "ON_INSTALL" },
+      "category": "Productivity"
+    }
+  ]
+}

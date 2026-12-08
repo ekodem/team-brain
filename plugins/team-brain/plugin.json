@@ -1,0 +1,26 @@
+{
+  "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
+  "name": "team-brain",
+  "version": "0.3.0",
+  "description": "Create or join a Team Brain: a shared Git brain so people on different AIs and subscriptions can work together.",
+  "author": { "name": "Eko", "url": "https://github.com/ekodem" },
+  "homepage": "https://github.com/ekodem/claude-workspace",
+  "repository": "https://github.com/ekodem/claude-workspace",
+  "license": "MIT",
+  "keywords": ["team", "collaboration", "shared memory", "git", "obsidian", "claude", "codex"],
+  "extensions": {
+    "com.openai": {
+      "interface": {
+        "displayName": "Team Brain",
+        "shortDescription": "Shared brain for AI teams",
+        "longDescription": "Team Brain gives a team whose members use different AIs (Codex, Claude Code, Cursor, Copilot, Antigravity) one shared, private Git brain: shared rules (AGENTS.md), per-person activity feeds, claims so nobody edits the same thing, inboxes, automatically saved chats and live team updates before every message. This plugin creates a new brain or joins an existing one; the brain itself carries the sync hooks.",
+        "developerName": "Eko",
+        "category": "Productivity",
+        "capabilities": [],
+        "composerIcon": "./assets/icon.png",
+        "logo": "./assets/logo.png",
+        "defaultPrompt": "Join our team brain"
+      }
+    }
+  }
+}

@@ -20,21 +20,22 @@ repo (the *brain*) keeps all of them, and their AIs, in step. No server, no extr
 
 ## Quick start
 
-**Create a brain** (once per team). In Claude Code, install the plugin, then ask Claude to create one:
-```
-/plugin marketplace add ekodem/claude-workspace
-/plugin install team-brain@claude-workspace
-```
-> Create a team brain called our-brain for me.
-
-Or by hand: `git clone https://github.com/ekodem/claude-workspace && node claude-workspace/cli/tb.mjs new our-brain --me "Your Name"`
+**Create a brain** (once per team), any of:
+- **Template:** open [team-brain-template](https://github.com/ekodem/team-brain-template), click **Use this template**, keep it private.
+- **Claude Code plugin:** `/plugin marketplace add ekodem/claude-workspace`, `/plugin install team-brain@claude-workspace`,
+  then ask: *"Create a team brain called our-brain for me."*
+- **Codex plugin:** `codex plugin marketplace add ekodem/claude-workspace`, install **Team Brain** from `/plugins`, then ask the same.
+- **By hand:** `git clone https://github.com/ekodem/claude-workspace && node claude-workspace/cli/tb.mjs new our-brain --me "Your Name"`
 
 **Join a brain** (once per PC). Paste to any AI that can run commands:
 > Join the team brain at https://github.com/OWNER/our-brain on this computer: install Git, Node.js and GitHub CLI
-> if missing, sign me in to GitHub, clone it, run `node .brain/tb.mjs setup --name "<my name>"`, then tell me which
-> folder to open.
+> if missing, sign me in to GitHub, clone it, run `node .brain/tb.mjs setup --name "<my name>"` and
+> `node .brain/tb.mjs doctor`, then tell me which folder to open.
 
 Then open that folder in your AI and trust it.
+
+**Docs:** [Getting started](docs/getting-started.md) · [Commands](docs/commands.md) · [Each AI](docs/clients.md) ·
+[Privacy & security](docs/security.md) · [FAQ](docs/faq.md) · [Design](docs/design.md) · [Launch checklist](docs/launch-checklist.md)
 
 ## How it works
 ```

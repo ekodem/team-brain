@@ -51,6 +51,13 @@ message and stores the URL as the secret, so it never enters the brain.
 read and write (paths confined to the brain, secrets refused). Configs: `.cursor/mcp.json`, `.vscode/mcp.json`,
 `.agents/mcp_config.json`.
 
-## Roadmap
-- **Phase 3**: GitHub template repo, plugin directory listings, single-file binary (no Node needed), docs site,
-  Codex plugin packaging, verified Cursor hooks, hosted dashboard page.
+## Phase 3 (0.3.0)
+- Done: GitHub template repo (`scripts/build-template.mjs --push`), Codex plugin packaging (portable `plugin.json`,
+  `.agents/plugins/marketplace.json`, icon/logo), `tb doctor`, full docs (`docs/`), launch checklist.
+- Deliberately not done:
+  - **Single-file binary.** The join flow installs Node.js automatically, Codex users already have it, and a binary
+    would need per-OS builds and signing; revisit if teams ask.
+  - **Hosted dashboard / docs site.** `Home.md` in Obsidian is the dashboard; GitHub renders `docs/`. A site needs the
+    repo public first.
+- Waiting on the owner: making the repos public and submitting to the Claude and Codex plugin directories
+  (see `launch-checklist.md`); verifying Cursor hooks (Cursor's docs currently redirect elsewhere).

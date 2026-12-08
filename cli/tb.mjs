@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.2.0';
+const VERSION = '0.3.0';
 const KIT_REPO = 'https://github.com/ekodem/claude-workspace';
 const SELF = fileURLToPath(import.meta.url);
 const HERE = path.dirname(SELF);
@@ -159,7 +159,8 @@ function newsSinceLastSeen() {
     let file = null;
     for (const line of git(['show', '--format=', '-U0', '--no-color', sha]).out.split('\n')) {
       if (line.startsWith('+++ ')) { file = line.startsWith('+++ b/') ? line.slice(6) : null; if (file) files.add(file); if (file && file.startsWith('chats/')) chats.add(file); }
-      else if (file && file.endsWith('.md') && !file.startsWith('chats/') && line.startsWith('+') && line.length > 1 && added.length < 70)
+      else if (file && file.endsWith('.md') && !file.startsWith('chats/') && line.startsWith('+') && line.length > 1 && added.length < 70
+        && !/^\+# |newest first|^\+<!--/.test(line))
         added.push(`${file}: ${line.slice(1).trim().slice(0, 220)}`);
     }
   }
@@ -414,6 +415,33 @@ function cmdMcp(o) {
   });
 }
 
+// ------------------------------------------------------------------------------------------- doctor
+function cmdDoctor() {
+  const rows = []; let bad = 0;
+  const check = (good, ok, fix) => { rows.push(good ? `OK   ${ok}` : `FIX  ${fix}`); if (!good) bad++; };
+  const major = Number(process.versions.node.split('.')[0]);
+  check(major >= 18, `Node.js ${process.versions.node}`, `Node.js ${process.versions.node} is too old: install Node.js LTS (Windows: winget install OpenJS.NodeJS.LTS)`);
+  const gv = git(['--version']); check(gv.ok, gv.out, 'Git not found: install Git (Windows: winget install Git.Git)');
+  const name = me(); check(!!name, `signed in as ${name}`, 'no name on this PC: tb setup --name "<Your name>"');
+  check(!!git(['config', 'user.email']).out, 'git email set', 'no git email: run tb setup --name "<Your name>" again');
+  if (name) check(fs.existsSync(at('members', meSlug() + '.md')), `member page members/${meSlug()}.md`, `no member page: tb setup --name "${name}"`);
+  if (process.platform === 'win32') check(git(['config', 'core.longpaths']).out === 'true', 'long file paths enabled', 'long paths off: git config core.longpaths true');
+  if (!hasRemote()) check(false, '', 'no shared repo (origin) set: git remote add origin <url>, then tb sync');
+  else {
+    const ls = git(['ls-remote', '--heads', 'origin'], { timeout: 25000 });
+    check(ls.ok, `shared repo reachable (${git(['remote', 'get-url', 'origin']).out})`, `can't reach the shared repo: sign in to GitHub (gh auth login, then gh auth setup-git) and check you accepted the invite. ${ls.err.split('\n')[0]}`);
+    const ahead = git(['rev-list', '--count', `origin/${branch()}..HEAD`]);
+    check(!ahead.ok || ahead.out === '0', 'nothing waiting to upload', `${ahead.out} change(s) not uploaded yet: tb sync`);
+  }
+  const ghs = gh(['auth', 'status']); rows.push(ghs.ok ? 'OK   GitHub CLI signed in (needed for alerts and new brains)' : 'INFO GitHub CLI not signed in: only needed for `tb alerts` and creating brains (gh auth login)');
+  check(/\.brain[\\/]tb\.mjs/.test(read(at('.claude', 'settings.json'))), 'Claude Code hooks present', 'Claude Code hooks missing: tb update');
+  check(/tb\.mjs/.test(read(at('.codex', 'hooks.json'))), 'Codex hooks present', 'Codex hooks missing: tb update');
+  check(fs.existsSync(at('AGENTS.md')), 'AGENTS.md present', 'AGENTS.md missing: tb update');
+  rows.push('INFO Claude Code: start a session in this folder and accept "trust this folder" once. Codex: open it here and approve the hooks with /hooks.');
+  console.log(`tb ${VERSION} doctor for ${config().name || path.basename(BRAIN)}\n` + rows.join('\n') + (bad ? `\n\n${bad} thing(s) to fix.` : '\n\nAll good.'));
+  if (bad) process.exitCode = 1;
+}
+
 // ------------------------------------------------------------------------------------------- setup / kit
 function copyDir(src, dst) {
   fs.mkdirSync(dst, { recursive: true });
@@ -527,6 +555,7 @@ const HELP = `tb ${VERSION}: Team Brain
   search "<text>"             search notes, feeds, projects and saved chats
   project new <name>          create projects/<name>/ (README, tasks, decisions, notes)
   setup --name "<Name>"       sign this PC's work (once per PC)
+  doctor                      check this PC's setup and say exactly what to fix
   save-chat <transcript.jsonl> [--client claude] [--session id]
   hook <client> <session-start|prompt|stop|session-end>   used by Claude Code / Codex / Antigravity hooks
   watch [--interval 60] [--lifetime 3300]   background watcher; exits 2 when a teammate pushes (wakes Claude)
@@ -548,6 +577,7 @@ function main() {
   switch (cmd) {
     case 'hook': return hook(o._[1] || 'other', o._[2] || '');
     case 'watch': return cmdWatch(o);
+    case 'doctor': return cmdDoctor();
     case 'mcp': return cmdMcp(o);
     case 'notify': return cmdNotify(o).catch((e) => die('alert failed: ' + e.message));
     case 'alerts': return cmdAlerts(o).catch((e) => die(e.message));
@@ -571,7 +601,7 @@ function main() {
       if (client) e += `- _via ${client}_\n`;
       prependEntry(at('feed', s + '.md'), `# Feed: ${me()}\n\n`, e + '\n');
       if (!o['no-push']) push();
-      return console.log(`Logged to feed/${s}.md`);
+      return console.log(`Logged to feed/${s}.md` + (o.project && !fs.existsSync(at('projects', o.project)) ? `\n(note: there's no projects/${o.project} yet; create it with: tb project new ${o.project})` : ''));
     }
     case 'claim': {
       const what = o._[1]; if (!what) die('usage: tb claim "<what>" [--hours 2]'); if (!me()) die('run tb setup first');
