@@ -1,8 +1,27 @@
-# Claude Workspace: Team Brain
+<p align="center"><img src="plugins/team-brain/assets/logo.png" width="96" alt="Team Brain logo"></p>
 
-**Shared memory and live coordination for teams whose members use different AIs and subscriptions.**
-Eko uses Claude, Akif uses Codex, someone else uses Cursor: everyone keeps their own plan, and one private Git
-repo (the *brain*) keeps all of them, and their AIs, in step. No server, no extra subscription.
+<h1 align="center">Team Brain</h1>
+
+<p align="center"><b>One shared brain for a team whose members use different AIs.</b><br>
+Claude Code · Codex · Cursor · GitHub Copilot · Antigravity · Obsidian</p>
+
+<p align="center">
+  <img alt="Version 0.3.1" src="https://img.shields.io/badge/version-0.3.1-7c3aed">
+  <img alt="MIT licence" src="https://img.shields.io/badge/licence-MIT-22c55e">
+  <img alt="Windows, macOS, Linux" src="https://img.shields.io/badge/runs%20on-Windows%20%7C%20macOS%20%7C%20Linux-0ea5e9">
+  <img alt="No server" src="https://img.shields.io/badge/server-none-f59e0b">
+  <img alt="Standard AGENTS.md" src="https://img.shields.io/badge/rules-AGENTS.md-64748b">
+</p>
+
+Everyone keeps their own AI and their own subscription. Team Brain turns a **private GitHub repo** into the team's
+shared memory: rules every AI follows, what everyone is doing, who's working on what, messages, saved chats and live
+updates, so each person's AI always knows what the others did. Open the same folder in **Obsidian** to browse it as a
+second brain. No server, no extra subscription, nothing to host.
+
+**Requirements:** Git, Node.js 18+ and a GitHub account. That's all it installs; no packages, no accounts, no services.
+**Works on:** Windows, macOS and Linux, wherever your AI coding tool runs. Phones: browse and edit through Obsidian.
+**Built on:** Git + GitHub (private repo; Actions for optional alerts) · one dependency-free Node.js program
+(`.brain/tb.mjs`) · plain Markdown · the `AGENTS.md` standard · Claude Code / Codex / Antigravity hooks · MCP.
 
 | Claude Team/Workspace feature | Team Brain |
 |---|---|
