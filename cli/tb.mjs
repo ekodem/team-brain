@@ -9,7 +9,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { fileURLToPath } from 'node:url';
 
-const VERSION = '0.1.0';
+const VERSION = '0.2.0';
 const KIT_REPO = 'https://github.com/ekodem/claude-workspace';
 const SELF = fileURLToPath(import.meta.url);
 const HERE = path.dirname(SELF);
@@ -102,6 +102,24 @@ function areas(files) {
   return [...c.entries()].map(([k, n]) => (n > 1 ? `${k} (${n})` : k)).join(', ');
 }
 
+function describeStaged(files) { // human summary of a commit: newest feed title, claims, messages
+  let file = null; const titles = []; let claimed = null; const msgTo = new Set();
+  for (const line of git(['diff', '--cached', '-U0', '--no-color', '--', 'feed', 'claims.md', 'inbox']).out.split('\n')) {
+    if (line.startsWith('+++ ')) { file = line.startsWith('+++ b/') ? line.slice(6) : null; continue; }
+    if (!file || !line.startsWith('+')) continue;
+    const t = line.slice(1);
+    if (file.startsWith('feed/')) { const m = t.match(/^##\s+\d{4}-\d\d-\d\d(?: \d\d:\d\d)?\s*·\s*(.+)$/); if (m) titles.push(m[1].trim()); }
+    else if (file === 'claims.md') { const m = t.match(CLAIM_RE); if (m) claimed = m[2]; }
+    else if (file.startsWith('inbox/') && /^- \[ \] /.test(t)) msgTo.add(file.slice(6, -3));
+  }
+  const parts = [];
+  if (titles.length) parts.push(titles[0] + (titles.length > 1 ? ` (+${titles.length - 1} more)` : ''));
+  if (claimed) parts.push(`claimed "${claimed}"`);
+  if (msgTo.size) parts.push(`messaged ${[...msgTo].join(', ')}`);
+  if (!parts.length) parts.push(`updated ${areas(files)}`);
+  return parts.join('; ').slice(0, 150);
+}
+
 function push() { // commit everything (minus secrets) and upload; returns { pushed, warnings }
   const warnings = [];
   if (git(['status', '--porcelain']).out) {
@@ -109,7 +127,7 @@ function push() { // commit everything (minus secrets) and upload; returns { pus
     for (const [f, why] of scanStaged()) { git(['reset', '-q', '--', f]); warnings.push(`NOT uploaded ${f}: it looks like it contains a secret (${why}...). Remove the secret, then sync again.`); }
     const staged = git(['diff', '--cached', '--name-only']).out.split('\n').filter(Boolean);
     if (staged.length) {
-      const c = git(['commit', '-q', '-m', `${me() || 'someone'}: ${areas(staged)} (${stamp()})`]);
+      const c = git(['commit', '-q', '-m', `${me() || 'someone'}: ${describeStaged(staged)}`, '-m', `[${areas(staged)}] ${stamp()}`]);
       if (!c.ok) warnings.push('commit failed: ' + c.err.split('\n')[0]);
     }
   }
@@ -146,7 +164,7 @@ function newsSinceLastSeen() {
     }
   }
   let s = `TEAM BRAIN UPDATE: ${commits.length} new change(s) from your team since your AI last looked.\n`;
-  s += commits.slice(0, 15).map(([, an, ad, sub]) => `- ${an}, ${ad}: ${sub}`).join('\n');
+  s += commits.slice(0, 15).map(([, an, ad, sub]) => `- ${an}, ${ad}: ${sub.startsWith(an + ': ') ? sub.slice(an.length + 2) : sub}`).join('\n');
   if (added.length) s += `\n\nNew lines in shared notes:\n${added.join('\n')}`;
   if (chats.size) s += `\n\nNew/updated chats (read them if relevant): ${[...chats].slice(0, 10).join(', ')}`;
   const other = [...files].filter((f) => !f.endsWith('.md'));
@@ -266,7 +284,8 @@ function hook(client, event) {
     const warn = pull(); claims({ prune: true });
     const news = newsSinceLastSeen();
     const ctx = [warn, news, brief(client)].filter(Boolean).join('\n\n');
-    emit({ ...(client === 'claude' ? { systemMessage: 'Team brain synced.' } : {}), hookSpecificOutput: { hookEventName: Event, additionalContext: clip(ctx) } });
+    if (client === 'antigravity') emit({ injectSteps: [{ systemMessage: { systemMessage: clip(ctx) } }] }); // Antigravity's own format
+    else emit({ ...(client === 'claude' ? { systemMessage: 'Team brain synced.' } : {}), hookSpecificOutput: { hookEventName: Event, additionalContext: clip(ctx) } });
   } else if (event === 'prompt') {
     const warn = pull(); const news = newsSinceLastSeen();
     const ctx = [warn, news].filter(Boolean).join('\n\n');
@@ -275,11 +294,124 @@ function hook(client, event) {
     if (input.transcript_path && config().chats !== false) saveChat(input.transcript_path, client, input.session_id);
     const r = push();
     const msg = [r.pushed ? 'Team brain: uploaded your changes.' : '', ...r.warnings.map((w) => 'Team brain: ' + w)].filter(Boolean).join(' ');
-    if (msg) emit({ systemMessage: msg });
+    if (msg && client !== 'antigravity') emit({ systemMessage: msg });
   } else if (event === 'session-end') {
     if (input.transcript_path && config().chats !== false) saveChat(input.transcript_path, client, input.session_id);
     spawn(process.execPath, [SELF, 'sync', '--quiet'], { cwd: BRAIN, detached: true, stdio: 'ignore', windowsHide: true }).unref();
   }
+}
+
+// ------------------------------------------------------------------------------------------- live watcher
+// Runs in the background (Claude Code `asyncRewake` hook). Every --interval seconds it fetches; when a teammate has
+// pushed something this PC hasn't seen, it prints a short note to stderr and exits 2, which wakes Claude even when idle.
+// Only the newest watcher per person keeps running (lock file); each gives up after --lifetime seconds.
+function cmdWatch(o) {
+  if (!me() || !hasRemote()) return;
+  const interval = Math.max(1, Number(o.interval) || 60) * 1000, end = Date.now() + (Number(o.lifetime) || 3300) * 1000;
+  const lock = at('.brain', '.local', `watch-${meSlug()}.lock`), id = `${process.pid}-${Date.now()}`;
+  write(lock, id);
+  const mine = me(), br = branch(), nap = new Int32Array(new SharedArrayBuffer(4));
+  while (Date.now() < end) {
+    Atomics.wait(nap, 0, 0, interval);
+    if (read(lock) !== id) return; // a newer watcher took over
+    if (!git(['fetch', '-q', 'origin', br], { timeout: 25000 }).ok) continue;
+    const remote = git(['rev-parse', `origin/${br}`]).out;
+    if (!remote || localState().watchNotified === remote) continue;
+    const commits = git(['log', '--format=%an\x1f%s', `HEAD..origin/${br}`]).out.split('\n').filter(Boolean)
+      .map((l) => l.split('\x1f')).filter(([an]) => an !== mine);
+    if (!commits.length) continue;
+    localState({ watchNotified: remote });
+    const who = [...new Set(commits.map((c) => c[0]))].join(' and ');
+    process.stderr.write(`TEAM BRAIN: ${who} just pushed ${commits.length} change(s) to the shared brain:\n`
+      + commits.slice(0, 8).map(([an, s]) => `- ${an}: ${s.startsWith(an + ': ') ? s.slice(an.length + 2) : s}`).join('\n')
+      + '\nRun `node .brain/tb.mjs catchup` to pull the details, then tell the user in a line or two.\n');
+    process.exit(2);
+  }
+}
+
+// ------------------------------------------------------------------------------------------- alerts (Discord / Slack)
+function originRepo() { const m = git(['remote', 'get-url', 'origin']).out.match(/github\.com[:/]([^/]+\/[^/.]+?)(?:\.git)?$/); return m ? m[1] : null; }
+function alertBody(url, lines, title, link) {
+  if (/hooks\.slack\.com/.test(url)) return { text: `*${title}*\n${lines.map((l) => l.replace(/\*\*/g, '*')).join('\n')}${link ? `\n<${link}|See changes>` : ''}` };
+  const content = `**${title}**\n${lines.join('\n')}${link ? `\n<${link}>` : ''}`;
+  return /discord(app)?\.com/.test(url) ? { username: 'Team Brain', content: content.slice(0, 1900) } : { text: content, content };
+}
+async function postAlert(url, body) {
+  const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (!r.ok) throw new Error(`webhook answered ${r.status}`);
+}
+async function cmdNotify(o) { // used by .github/workflows/team-brain-alerts.yml on every push
+  const url = process.env.TEAM_BRAIN_WEBHOOK; if (!url) return console.log('TEAM_BRAIN_WEBHOOK not set; no alert sent.');
+  let ev = {}; try { ev = JSON.parse(read(o.event || process.env.GITHUB_EVENT_PATH || '')); } catch {}
+  const commits = (ev.commits || []).filter((c) => !/\[skip alerts\]/i.test(c.message || ''));
+  if (!commits.length) return console.log('No commits to report.');
+  const lines = commits.slice(-10).map((c) => { const an = c.author?.name || 'someone'; let s = (c.message || '').split('\n')[0]; if (s.startsWith(an + ': ')) s = s.slice(an.length + 2); return `- **${an}**: ${s}`; });
+  if (commits.length > 10) lines.push(`- ...and ${commits.length - 10} more`);
+  await postAlert(url, alertBody(url, lines, `Team Brain: ${config().name || ev.repository?.name || 'update'}`, ev.compare));
+  console.log(`Alert sent (${commits.length} change(s)).`);
+}
+async function cmdAlerts(o) {
+  const repo = originRepo(); if (!repo) die('this brain has no GitHub remote');
+  if (o._[1] === 'set') {
+    const url = o._[2]; if (!/^https:\/\//.test(url || '')) die('usage: tb alerts set <Discord or Slack webhook URL>');
+    await postAlert(url, alertBody(url, [`- Alerts are on. Every change to this brain will be posted here.`], `Team Brain: ${config().name || repo}`));
+    const r = gh(['secret', 'set', 'TEAM_BRAIN_WEBHOOK', '--body', url, '-R', repo]);
+    if (!r.ok) die('test message sent, but saving the secret on GitHub failed: ' + r.err);
+    return console.log(`Alerts on for ${repo}: test message sent. The webhook is stored as a GitHub secret, never in the brain.`);
+  }
+  if (o._[1] === 'off') { const r = gh(['secret', 'delete', 'TEAM_BRAIN_WEBHOOK', '-R', repo]); return console.log(r.ok ? 'Alerts off.' : 'Could not remove: ' + r.err); }
+  die('usage: tb alerts set <webhook-url> | tb alerts off');
+}
+
+// ------------------------------------------------------------------------------------------- MCP server
+// `tb mcp`: a stdio MCP server so any MCP client (Claude desktop chat, Cursor, Copilot, Antigravity, Codex...)
+// can use the brain without a shell. Each tool runs the matching tb command.
+const MCP_TOOLS = [
+  ['brain_catchup', 'Pull the latest from the team brain and show team news, active claims, your inbox and recent activity. Call this first.', {}, [], () => ['catchup']],
+  ['brain_log', 'Add an entry to your feed after you change something (one entry per change).', { title: 'What you did', project: 'Project folder name (optional)', details: 'Why, files, how tested, unfinished (optional)' }, ['title'],
+    (a, c) => ['log', a.title, ...(a.project ? ['--project', a.project] : []), ...(a.details ? ['--details', a.details] : []), '--client', c]],
+  ['brain_claim', 'Tell the team you are working on something, so nobody else edits it. Shows other active claims.', { what: 'What you are working on', hours: 'How long (default 2)' }, ['what'], (a) => ['claim', a.what, '--hours', String(a.hours || 2)]],
+  ['brain_release', 'Drop your claims (all, or those matching "what").', { what: 'Optional text to match' }, [], (a) => ['release', ...(a.what ? [a.what] : [])]],
+  ['brain_message', 'Leave a message in a teammate\'s inbox (their AI sees it at its next session).', { to: 'Person (see members/)', text: 'Message' }, ['to', 'text'], (a) => ['msg', a.to, a.text]],
+  ['brain_inbox', 'Show your unread messages; set done=true to mark them all handled.', { done: 'true to mark all handled' }, [], (a) => ['inbox', ...(String(a.done) === 'true' ? ['--done'] : [])]],
+  ['brain_search', 'Search notes, feeds, projects and saved chats.', { query: 'Text to find' }, ['query'], (a) => ['search', a.query]],
+  ['brain_sync', 'Pull the latest and upload your changes.', {}, [], () => ['sync']],
+];
+function safePath(p) { const full = path.resolve(BRAIN, String(p || '')); return full.startsWith(BRAIN + path.sep) && !/[\\/]\.(git|brain)([\\/]|$)/.test(full.slice(BRAIN.length)) ? full : null; }
+function cmdMcp(o) {
+  const client = o.client || 'other';
+  const tools = MCP_TOOLS.map(([name, description, props, required]) => ({ name, description,
+    inputSchema: { type: 'object', properties: Object.fromEntries(Object.entries(props).map(([k, d]) => [k, { type: 'string', description: d }])), required } }));
+  tools.push({ name: 'brain_read', description: 'Read a file in the brain (e.g. AGENTS.md, projects/x/README.md, chats/eko/...).', inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Path inside the brain' } }, required: ['path'] } });
+  tools.push({ name: 'brain_write', description: 'Create or replace a note in the brain (projects/, notes, your own feed). Uploads straight away. Never write secrets.', inputSchema: { type: 'object', properties: { path: { type: 'string', description: 'Path inside the brain, ending in .md' }, content: { type: 'string', description: 'Full Markdown content' } }, required: ['path', 'content'] } });
+  const reply = (id, result, error) => process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id, ...(error ? { error } : { result }) }) + '\n');
+  const call = (name, a) => {
+    if (name === 'brain_read') { const p = safePath(a.path); if (!p || !fs.existsSync(p)) return ['Not found (path must be inside the brain).', true]; return [read(p).slice(0, 100000), false]; }
+    if (name === 'brain_write') {
+      const p = safePath(a.path); if (!p || !p.endsWith('.md')) return ['Path must be a .md file inside the brain.', true];
+      if (SECRET_RES.some((re) => re.test(a.content || ''))) return ['Refused: the content looks like it contains a secret.', true];
+      write(p, String(a.content || '')); push(); return [`Wrote ${path.relative(BRAIN, p).replace(/\\/g, '/')} and uploaded.`, false];
+    }
+    const t = MCP_TOOLS.find((x) => x[0] === name); if (!t) return [`Unknown tool ${name}`, true];
+    const r = spawnSync(process.execPath, [SELF, ...t[4](a || {}, client)], { cwd: BRAIN, encoding: 'utf8', windowsHide: true, timeout: 120000 });
+    return [((r.stdout || '') + (r.stderr || '')).trim() || 'Done.', r.status !== 0];
+  };
+  let buf = '';
+  process.stdin.setEncoding('utf8');
+  process.stdin.on('data', (chunk) => {
+    buf += chunk; let i;
+    while ((i = buf.indexOf('\n')) >= 0) {
+      const line = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (!line) continue;
+      let m; try { m = JSON.parse(line); } catch { continue; }
+      if (m.id === undefined) continue; // notifications
+      if (m.method === 'initialize') reply(m.id, { protocolVersion: m.params?.protocolVersion || '2025-06-18', capabilities: { tools: {} },
+        serverInfo: { name: 'team-brain', version: VERSION }, instructions: 'Team Brain: shared memory for a team using different AIs. Call brain_catchup first, brain_claim before shared edits, brain_log after every change. Rules: brain_read AGENTS.md.' });
+      else if (m.method === 'ping') reply(m.id, {});
+      else if (m.method === 'tools/list') reply(m.id, { tools });
+      else if (m.method === 'tools/call') { const [text, isError] = call(m.params?.name, m.params?.arguments || {}); reply(m.id, { content: [{ type: 'text', text }], isError }); }
+      else reply(m.id, null, { code: -32601, message: `Method not found: ${m.method}` });
+    }
+  });
 }
 
 // ------------------------------------------------------------------------------------------- setup / kit
@@ -346,18 +478,34 @@ function cmdJoin(o) {
   run(process.execPath, [path.join(dst, '.brain', 'tb.mjs'), 'sync', '--quiet'], { cwd: dst });
   console.log(`Joined. Brain at ${dst}\nNext: open that folder in your AI (Claude Code: start a session there and trust it).`);
 }
+const MANAGED = ['.codex/hooks.json', '.agents/hooks.json', '.agents/mcp_config.json', '.cursor/mcp.json', '.vscode/mcp.json',
+  '.github/workflows/team-brain-alerts.yml', '.claude/skills/team-brain/SKILL.md', '.agents/skills/team-brain/SKILL.md'];
+function mergeClaudeSettings(tplFile) { // replace only Team Brain's own hooks; keep anything the team added
+  let mine = {}, tpl = {};
+  try { mine = JSON.parse(read(at('.claude', 'settings.json')) || '{}'); } catch { return; }
+  try { tpl = JSON.parse(read(tplFile)); } catch { return; }
+  const ours = (g) => (g.hooks || []).some((h) => /\.brain[\\/]tb\.mjs/.test(h.command || ''));
+  mine.hooks = mine.hooks || {};
+  for (const ev of new Set([...Object.keys(mine.hooks), ...Object.keys(tpl.hooks || {})])) {
+    const kept = (mine.hooks[ev] || []).filter((g) => !ours(g));
+    const merged = [...kept, ...((tpl.hooks || {})[ev] || [])];
+    if (merged.length) mine.hooks[ev] = merged; else delete mine.hooks[ev];
+  }
+  write(at('.claude', 'settings.json'), JSON.stringify(mine, null, 2) + '\n');
+}
 function cmdUpdate() {
   const src = path.join(os.tmpdir(), `tb-kit-${Date.now()}`);
   const r = run('git', ['clone', '-q', '--depth', '1', config().kit || KIT_REPO, src], { cwd: os.tmpdir(), timeout: 180000 });
   if (!r.ok) die('could not download the kit: ' + r.err);
   const tpl = path.join(src, 'template');
   write(at('.brain', 'tb.mjs'), read(path.join(src, 'cli', 'tb.mjs')));
-  for (const f of ['.codex/hooks.json', '.claude/skills/team-brain/SKILL.md', '.agents/skills/team-brain/SKILL.md']) if (fs.existsSync(path.join(tpl, f))) write(at(f), read(path.join(tpl, f)));
+  for (const f of MANAGED) if (fs.existsSync(path.join(tpl, f))) write(at(f), read(path.join(tpl, f)));
+  mergeClaudeSettings(path.join(tpl, '.claude', 'settings.json'));
   const core = read(path.join(tpl, 'AGENTS.md')).match(/<!-- team-brain:core:start[\s\S]*?<!-- team-brain:core:end -->/);
   const mine = read(at('AGENTS.md'));
   if (core && /<!-- team-brain:core:start[\s\S]*?<!-- team-brain:core:end -->/.test(mine)) write(at('AGENTS.md'), mine.replace(/<!-- team-brain:core:start[\s\S]*?<!-- team-brain:core:end -->/, core[0]));
   fs.rmSync(src, { recursive: true, force: true });
-  console.log('Updated tb, hooks for Codex, the team-brain skill and the core rules in AGENTS.md. Review with `git diff`, then `tb sync`.');
+  console.log('Updated tb, the hook and MCP files for each AI, the alerts workflow, the team-brain skill and the core rules in AGENTS.md.\nReview with `git diff`, then `tb sync`. Claude Code and Codex may ask you to approve the changed hooks.');
 }
 
 // ------------------------------------------------------------------------------------------- commands
@@ -373,8 +521,13 @@ const HELP = `tb ${VERSION}: Team Brain
   project new <name>          create projects/<name>/ (README, tasks, decisions, notes)
   setup --name "<Name>"       sign this PC's work (once per PC)
   save-chat <transcript.jsonl> [--client claude] [--session id]
-  hook <client> <session-start|prompt|stop|session-end>   used by Claude Code / Codex hooks
-  update                      refresh tb, hook files and core rules from the kit
+  hook <client> <session-start|prompt|stop|session-end>   used by Claude Code / Codex / Antigravity hooks
+  watch [--interval 60] [--lifetime 3300]   background watcher; exits 2 when a teammate pushes (wakes Claude)
+  mcp [--client cursor]       run as an MCP server (stdio) for MCP clients
+  alerts set <webhook-url>    post every change to a Discord or Slack channel (stored as a GitHub secret)
+  alerts off                  stop alerts
+  notify --event <file>       (used by the GitHub Action) send the alert for a push
+  update                      refresh tb, hook/MCP files, alerts workflow and core rules from the kit
   new <name> --me <Name>      (kit only) create a new brain + private GitHub repo
   join <repo-url> --me <Name> download a brain and sign in as <Name>`;
 
@@ -387,6 +540,10 @@ function main() {
   if (!BRAIN) die(`"${cmd}" works inside a brain: node <brain>/.brain/tb.mjs ${cmd}`);
   switch (cmd) {
     case 'hook': return hook(o._[1] || 'other', o._[2] || '');
+    case 'watch': return cmdWatch(o);
+    case 'mcp': return cmdMcp(o);
+    case 'notify': return cmdNotify(o).catch((e) => die('alert failed: ' + e.message));
+    case 'alerts': return cmdAlerts(o).catch((e) => die(e.message));
     case 'setup': return setup(o.name || o._[1], o.ai);
     case 'update': return cmdUpdate();
     case 'catchup': case 'status': {

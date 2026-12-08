@@ -1,7 +1,8 @@
 // Two-person end-to-end test using a local bare repo as "GitHub". Run: node test/two-person.mjs
 // Eko (Claude Code hooks) and Akif (Codex hooks) share one brain; checks sync, news, claims, inbox,
 // chat saving (#private too) and the secret guard. Leaves nothing behind.
-import { spawnSync } from 'node:child_process';
+import { spawnSync, spawn } from 'node:child_process';
+import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
@@ -117,6 +118,62 @@ try {
   tb(akif, ['release']); ok(!/Akif \*\*/.test(fs.readFileSync(path.join(akif, 'claims.md'), 'utf8')) && !/\*\*Akif\*\*/.test(fs.readFileSync(path.join(akif, 'claims.md'), 'utf8')), 'release removes claim');
   r = tb(eko, ['search', 'homepage']);
   ok(/feed\/akif\.md/.test(r.out) && /chats\/eko\//.test(r.out), 'search finds feeds and chats');
+
+  // ---------------- Phase 2
+  // Clear commit messages
+  tb(akif, ['log', 'Polished the footer', '--project', 'website']);
+  ok(/^Akif: Polished the footer$/.test(sh('git', ['log', '-1', '--format=%s'], akif).out.trim()), 'commit message says what changed');
+
+  // Live watcher: wakes (exit 2) when a teammate pushes; a newer watcher replaces an older one
+  tb(eko, ['sync', '--quiet']);
+  const startWatch = (args) => { const p = spawn(process.execPath, [path.join(eko, '.brain', 'tb.mjs'), 'watch', ...args], { cwd: eko, windowsHide: true });
+    let err = ''; p.stderr.on('data', (d) => (err += d)); return { p, done: new Promise((res) => p.on('exit', (code) => res({ code, err }))) }; };
+  const w1 = startWatch(['--interval', '1', '--lifetime', '60']);
+  await new Promise((r2) => setTimeout(r2, 1500));
+  const w2 = startWatch(['--interval', '1', '--lifetime', '60']);
+  const r1 = await Promise.race([w1.done, new Promise((r2) => setTimeout(() => r2({ code: 'timeout' }), 8000))]);
+  ok(r1.code === 0, 'older watcher steps aside for the newer one');
+  tb(akif, ['msg', 'eko', 'Ping for the watcher']);
+  const r2 = await Promise.race([w2.done, new Promise((r3) => setTimeout(() => r3({ code: 'timeout' }), 30000))]);
+  ok(r2.code === 2 && /Akif just pushed/.test(r2.err) && /messaged eko/.test(r2.err), 'watcher wakes Claude when Akif pushes');
+  if (r2.code === 'timeout') w2.p.kill();
+
+  // Antigravity output format
+  o = hook(akif, 'antigravity', 'session-start', {});
+  ok(/You are working for Akif/.test(o.injectSteps?.[0]?.systemMessage?.systemMessage || ''), 'Antigravity session-start uses injectSteps');
+
+  // MCP server
+  const mcp = spawn(process.execPath, [path.join(akif, '.brain', 'tb.mjs'), 'mcp', '--client', 'cursor'], { cwd: akif, windowsHide: true });
+  const replies = new Map(); let mbuf = '';
+  mcp.stdout.on('data', (d) => { mbuf += d; let i; while ((i = mbuf.indexOf('\n')) >= 0) { const m = JSON.parse(mbuf.slice(0, i)); mbuf = mbuf.slice(i + 1); replies.set(m.id, m); } });
+  const send = (id, method, params) => mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', id, method, params }) + '\n');
+  send(1, 'initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+  mcp.stdin.write(JSON.stringify({ jsonrpc: '2.0', method: 'notifications/initialized' }) + '\n');
+  send(2, 'tools/list', {});
+  send(3, 'tools/call', { name: 'brain_log', arguments: { title: 'Logged over MCP', project: 'website' } });
+  send(4, 'tools/call', { name: 'brain_read', arguments: { path: 'AGENTS.md' } });
+  send(5, 'tools/call', { name: 'brain_write', arguments: { path: '../escape.md', content: 'x' } });
+  send(6, 'tools/call', { name: 'brain_write', arguments: { path: 'projects/website/notes/mcp.md', content: '# Written over MCP\n' } });
+  for (let i = 0; i < 100 && replies.size < 6; i++) await new Promise((r3) => setTimeout(r3, 200));
+  mcp.kill();
+  ok(replies.get(1)?.result?.serverInfo?.name === 'team-brain', 'MCP: initialize');
+  ok((replies.get(2)?.result?.tools || []).some((t) => t.name === 'brain_catchup') && replies.get(2).result.tools.length >= 10, 'MCP: tools listed');
+  ok(/Logged to feed\/akif\.md/.test(replies.get(3)?.result?.content?.[0]?.text || '') && /via Cursor/.test(fs.readFileSync(path.join(akif, 'feed', 'akif.md'), 'utf8')), 'MCP: brain_log works and signs the client');
+  ok(/Team Brain/.test(replies.get(4)?.result?.content?.[0]?.text || ''), 'MCP: brain_read');
+  ok(replies.get(5)?.result?.isError === true && !fs.existsSync(path.join(TMP, 'akif-pc', 'escape.md')), 'MCP: refuses paths outside the brain');
+  ok(fs.existsSync(path.join(akif, 'projects', 'website', 'notes', 'mcp.md')), 'MCP: brain_write writes a note');
+
+  // Alerts: the GitHub Action's notify step, posting to a local fake webhook
+  let got = null;
+  const srv = http.createServer((req, res) => { let b = ''; req.on('data', (d) => (b += d)); req.on('end', () => { got = b; res.end('ok'); }); });
+  await new Promise((r3) => srv.listen(0, '127.0.0.1', r3));
+  const evFile = path.join(TMP, 'event.json');
+  fs.writeFileSync(evFile, JSON.stringify({ compare: 'https://github.com/x/y/compare/a...b', repository: { name: 'test-brain' },
+    commits: [{ message: 'Akif: Drafted the pricing page\n\n[feed] 2026-12-08', author: { name: 'Akif' } }, { message: 'Eko: messaged akif', author: { name: 'Eko' } }] }));
+  const nr = await new Promise((res) => { const p = spawn(process.execPath, [path.join(akif, '.brain', 'tb.mjs'), 'notify', '--event', evFile], { cwd: akif, windowsHide: true,
+    env: { ...process.env, TEAM_BRAIN_WEBHOOK: `http://127.0.0.1:${srv.address().port}/hook` } }); let out = ''; p.stdout.on('data', (d) => (out += d)); p.stderr.on('data', (d) => (out += d)); p.on('exit', (code) => res({ code, out })); });
+  srv.close();
+  ok(nr.code === 0 && got && /\*\*Akif\*\*: Drafted the pricing page/.test(JSON.parse(got).content) && /\*\*Eko\*\*: messaged akif/.test(JSON.parse(got).content), 'alerts: push summary posted to the webhook');
 } finally {
   try { fs.rmSync(TMP, { recursive: true, force: true }); } catch {}
 }

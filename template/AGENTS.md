@@ -6,6 +6,8 @@ This folder is a **Team Brain**: shared memory for a team whose members each use
 Everything here is visible to the whole team. **Anything not in the brain doesn't exist for your teammates.**
 
 Tool: `node .brain/tb.mjs <command>` (written `tb` below). `tb help` lists everything.
+If your client shows **team-brain MCP tools** (`brain_catchup`, `brain_log`, `brain_claim`, `brain_message`, ...), you can use
+those instead of the commands; they do the same thing.
 
 ## Every session
 1. **Start:** run `tb catchup`. It pulls the latest and shows team news, claims, your inbox and recent activity.
@@ -17,7 +19,7 @@ Tool: `node .brain/tb.mjs <command>` (written `tb` below). `tb help` lists every
 4. **To tell a teammate (or their AI) something:** `tb msg <person> "<text>"`. When your inbox has items, tell your user.
 5. **Finish:** `tb release`, then `tb sync`. Claude Code and Codex upload automatically after every turn;
    in other clients (Cursor, Copilot, Antigravity, ...) run `tb sync` yourself after each change.
-6. **When the brain reports a TEAM BRAIN UPDATE:** tell your user in a line or two what teammates changed,
+6. **When the brain reports a TEAM BRAIN UPDATE** (or a "TEAM BRAIN: ... just pushed" note that woke you up): tell your user in a line or two what teammates changed,
    and take it into account. Don't redo or overwrite their work.
 
 ## Where things live

@@ -35,8 +35,22 @@ The Stop hook passes `transcript_path`; `tb` extracts user and assistant text (C
 JSONL, best effort), drops tool calls and system reminders, and writes `chats/<person>/<date>-<session>.md`.
 `#private` in any user message removes and skips that chat.
 
+## Live wake-ups
+`tb watch` runs as a Claude Code `asyncRewake` hook, started at SessionStart and re-armed after every Stop. Every 60 s it
+fetches; if `origin` has commits by someone else that this PC hasn't been told about, it prints a short note to stderr and
+exits 2, which wakes Claude (even when idle) with that note as a system reminder. A lock file keeps only the newest watcher
+per person alive; each gives up after 55 minutes (hook timeout 60 minutes).
+
+## Alerts
+`.github/workflows/team-brain-alerts.yml` runs on every push when the `TEAM_BRAIN_WEBHOOK` secret exists. It checks out
+`.brain/` only and runs `tb notify`, which posts one line per commit to Discord or Slack. `tb alerts set <url>` sends a test
+message and stores the URL as the secret, so it never enters the brain.
+
+## MCP server
+`tb mcp` speaks MCP (JSON-RPC over stdio) and wraps the CLI: catchup, log, claim, release, message, inbox, search, sync,
+read and write (paths confined to the brain, secrets refused). Configs: `.cursor/mcp.json`, `.vscode/mcp.json`,
+`.agents/mcp_config.json`.
+
 ## Roadmap
-- **Phase 2**: background watcher that wakes an idle Claude when a teammate pushes (`asyncRewake` hook);
-  Discord/Slack activity feed via a GitHub Action; Antigravity and Cursor hook adapters; MCP server exposing the
-  `tb` commands to clients without a shell.
-- **Phase 3**: GitHub template repo, plugin directory listings, single-file binary (no Node needed), docs site.
+- **Phase 3**: GitHub template repo, plugin directory listings, single-file binary (no Node needed), docs site,
+  Codex plugin packaging, verified Cursor hooks, hosted dashboard page.
